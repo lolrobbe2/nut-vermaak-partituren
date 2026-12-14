@@ -80,4 +80,10 @@ public static class AppEnv
 
         return value;
     }
+
+    internal static void SetGoogleDriveRefreshToken(string refreshToken)
+    {
+        Environment.SetEnvironmentVariable("GOOGLE_DRIVE_REFRESH_TOKEN", refreshToken);
+
+    }
 }

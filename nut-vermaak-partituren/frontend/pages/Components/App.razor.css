@@ -1,0 +1,6 @@
+/* CSS for App component */
+html, body, #app {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+}

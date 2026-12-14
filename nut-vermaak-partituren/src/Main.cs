@@ -1,3 +1,4 @@
+
 using Google.Apis.Drive.v3;
 using Google.Apis.Drive.v3.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -14,6 +15,7 @@ using nut_vermaak_partituren.Configuration;
 using nut_vermaak_partituren.FileSystem;
 using nut_vermaak_partituren.Infrastructure.GoogleDrive;
 using nut_vermaak_partituren.Permissions;
+using nut_vermaak_partituren.service;
 using System;
 using System.IO;
 using System.Linq;
@@ -45,30 +47,12 @@ builder.Services.AddScoped(sp =>
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+builder.Services
+    .AddRazorComponents()
+    .AddInteractiveWebAssemblyComponents();
 
 
-builder.Services.AddSingleton<Lazy<DriveService>>(
-    (IServiceProvider serviceProvider) =>
-        new Lazy<DriveService>(() =>
-        {
-            string? refreshToken = AppEnv.GoogleDriveRefreshToken;
-
-            if (string.IsNullOrWhiteSpace(refreshToken))
-            {
-                throw new InvalidOperationException(
-                    "Google Drive has not been connected yet.");
-            }
-
-            return GoogleDriveServiceFactory.Create(
-                AppEnv.GoogleClientId,
-                AppEnv.GoogleClientSecret,
-                refreshToken,
-                AppEnv.RootAddress,
-                "Nut Vermaak Partituren");
-        }));
-
+builder.Services.AddSingleton<GoogleDriveServiceProvider>();
 
 
 builder.Services.AddSingleton<IFileSystem, GoogleDriveFileSystem>();
@@ -80,7 +64,7 @@ builder.Services.AddSingleton<PermissionsService>(
             AppEnv.RootAddress,
             serviceProvider.GetRequiredService<
                 ILogger<PermissionsService>>()));
-
+builder.Services.AddSingleton<PartiturenService>();
 builder.Services.AddSingleton<IHostedService>(
     (IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<PermissionsService>());
@@ -88,6 +72,10 @@ builder.Services.AddSingleton<IHostedService>(
 builder.Services.AddSingleton<IHostedService>(
     (IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<PermissionsService>());
+
+builder.Services.AddSingleton<IHostedService>(
+    (IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<PartiturenService>());
 builder.Services.AddBlazorBootstrap();
 
 builder.Services.AddAuthorization();
@@ -199,7 +187,5 @@ host.MapControllers();
 host.MapRazorPages();
 host.MapStaticAssets();
 
-host.MapRazorComponents<nut_vermaak_partituren.frontend.pages.Components.App>()
-    .AddInteractiveServerRenderMode();
-
+host.MapRazorComponents<nut_vermaak_partituren.frontend.pages.Components.App>().AddInteractiveWebAssemblyRenderMode();
 await host.RunAsync();

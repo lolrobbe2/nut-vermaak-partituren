@@ -55,4 +55,36 @@ public interface IFileSystem
     Task DeleteAsync(
         string fileId,
         CancellationToken cancellationToken = default);
+
+    Task<bool> ExistsAsync(
+    string name,
+    string? parentFolderId = null,
+    CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        return ExistsCoreAsync(name, parentFolderId, cancellationToken);
+    }
+
+    private async Task<bool> ExistsCoreAsync(
+        string name,
+        string? parentFolderId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FileSystemEntry> entries =
+            await ListAsync(parentFolderId, cancellationToken);
+
+        foreach (FileSystemEntry entry in entries)
+        {
+            if (string.Equals(
+                entry.Name,
+                name,
+                StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -1,0 +1,130 @@
+.partituren-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    width: 100%;
+    height: calc(100dvh - 4rem);
+    box-sizing: border-box;
+    padding: 1rem;
+}
+
+/* Add button area */
+.create-row {
+    display: flex;
+    flex: 0 0 10%;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Group buttons - Desktop: vertical */
+.group-buttons {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    width: 100%;
+    justify-content: space-around;
+    align-items: stretch;
+}
+
+/* Shared button styling */
+.partituren-page ::deep .create-button,
+.partituren-page ::deep .group-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 0.15rem solid;
+    border-radius: 1rem;
+    overflow: hidden;
+    text-decoration: none !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Create button */
+.partituren-page ::deep .create-button {
+    width: 33%;
+    gap: 0.6em;
+    padding: 0.5rem 1.5rem;
+    background-color: #198754;
+    border-color: #146c43;
+    color: white;
+    font-size: clamp(1rem, 1.5vw, 1.4rem);
+    font-weight: 600;
+}
+
+.plus-icon {
+    font-size: 1.5em;
+    line-height: 1;
+}
+
+/* Group buttons */
+.partituren-page ::deep .group-button {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    min-width: 0;
+    padding: 1rem;
+    background-color: white;
+    border-color: #0d6efd;
+    color: #0d6efd;
+    text-align: center;
+    font-size: clamp(1rem, 2.5vw, 2.5rem);
+    font-weight: 600;
+}
+
+    /* Remove anchor underline */
+    .partituren-page ::deep .create-button:link,
+    .partituren-page ::deep .create-button:visited,
+    .partituren-page ::deep .create-button:hover,
+    .partituren-page ::deep .create-button:active,
+    .partituren-page ::deep .group-button:link,
+    .partituren-page ::deep .group-button:visited,
+    .partituren-page ::deep .group-button:hover,
+    .partituren-page ::deep .group-button:active {
+        text-decoration: none !important;
+    }
+
+/* Create button hover */
+.partituren-page ::deep .create-button:hover {
+    background-color: #146c43;
+    border-color: #0f5132;
+    color: white;
+    transform: translateY(-0.2rem);
+    box-shadow: 0 0.4rem 0.8rem rgb(0 0 0 / 15%);
+}
+
+/* Group button hover */
+.partituren-page ::deep .group-button:hover {
+    background-color: #0d6efd;
+    border-color: #084298;
+    color: white;
+    transform: translateY(-0.3rem);
+    box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 15%);
+}
+
+/* Keyboard focus */
+.partituren-page ::deep .create-button:focus-visible,
+.partituren-page ::deep .group-button:focus-visible {
+    outline: 0.2rem solid #212529;
+    outline-offset: 0.2rem;
+}
+
+/* Active group */
+.partituren-page ::deep .group-button.active {
+    background-color: #0d6efd;
+    border-color: #084298;
+    color: white;
+}
+
+/* Mobile: horizontal layout */
+@media (max-width: 48rem) {
+    .group-buttons {
+        flex-direction: row;
+    }
+
+    .partituren-page ::deep .group-button {
+        width: 33%;
+    }
+}

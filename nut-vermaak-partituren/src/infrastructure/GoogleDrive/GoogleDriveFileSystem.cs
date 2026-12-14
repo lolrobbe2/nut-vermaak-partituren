@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 
 using DriveFile = Google.Apis.Drive.v3.Data.File;
 using nut_vermaak_partituren.Configuration;
+using Google.Apis.Auth.OAuth2.Responses;
 
 #nullable enable
 
@@ -33,15 +34,14 @@ public sealed class GoogleDriveFileSystem : IFileSystem
     private const string RootFolderFields =
         "id,name,mimeType,driveId,trashed";
 
-    private readonly Lazy<DriveService> _driveService;
+    private readonly GoogleDriveServiceProvider _driveServiceProvider;
 
     public GoogleDriveFileSystem(
-        Lazy<DriveService> driveService
-        )
+     GoogleDriveServiceProvider driveServiceProvider)
     {
-        ArgumentNullException.ThrowIfNull(driveService);
+        ArgumentNullException.ThrowIfNull(driveServiceProvider);
 
-        _driveService = driveService;
+        _driveServiceProvider = driveServiceProvider;
     }
 
     public async Task<IReadOnlyList<FileSystemEntry>> ListAsync(
@@ -51,7 +51,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
         string resolvedParentId = ResolveParentFolderId(parentFolderId);
 
         FilesResource.ListRequest request =
-            _driveService.Value.Files.List();
+            _driveServiceProvider.GetService().Files.List();
 
         request.Q =
             $"'{EscapeQueryValue(resolvedParentId)}' in parents and trashed = false";
@@ -65,18 +65,26 @@ public sealed class GoogleDriveFileSystem : IFileSystem
 
         do
         {
-            FileList response =
-                await request.ExecuteAsync(cancellationToken);
-
-            if (response.Files != null)
+            try
             {
-                foreach (DriveFile file in response.Files)
-                {
-                    entries.Add(Map(file));
-                }
-            }
+                FileList response =
+                    await request.ExecuteAsync(cancellationToken);
 
-            request.PageToken = response.NextPageToken;
+                if (response.Files != null)
+                {
+                    foreach (DriveFile file in response.Files)
+                    {
+                        entries.Add(Map(file));
+                    }
+                }
+
+                request.PageToken = response.NextPageToken;
+            } 
+            catch(TokenResponseException)
+            {
+                //our refreshTokenExpired
+                return entries;
+            }
         }
         while (!string.IsNullOrWhiteSpace(request.PageToken));
 
@@ -89,7 +97,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
 
-        FilesResource.GetRequest request = _driveService.Value.Files.Get(fileId);
+        FilesResource.GetRequest request = _driveServiceProvider.GetService().Files.Get(fileId);
         request.Fields = FileFields;
 
         try
@@ -127,7 +135,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
         };
 
         FilesResource.CreateRequest request =
-            _driveService.Value.Files.Create(metadata);
+            _driveServiceProvider.GetService().Files.Create(metadata);
         request.Fields = FileFields;
         
 
@@ -169,7 +177,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
         };
 
         FilesResource.CreateMediaUpload request =
-            _driveService.Value.Files.Create(metadata, content, contentType);
+            _driveServiceProvider.GetService().Files.Create(metadata, content, contentType);
         request.Fields = FileFields;
         
 
@@ -209,7 +217,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
         DriveFile metadata = new();
 
         FilesResource.UpdateMediaUpload request =
-            _driveService.Value.Files.Update(
+            _driveServiceProvider.GetService().Files.Update(
                 metadata,
                 fileId,
                 content,
@@ -249,7 +257,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
 
         
 
-        FilesResource.GetRequest request = _driveService.Value.Files.Get(fileId);
+        FilesResource.GetRequest request = _driveServiceProvider.GetService().Files.Get(fileId);
         
 
         IDownloadProgress progress =
@@ -280,7 +288,7 @@ public sealed class GoogleDriveFileSystem : IFileSystem
         
 
         FilesResource.DeleteRequest request =
-            _driveService.Value.Files.Delete(fileId);
+            _driveServiceProvider.GetService().Files.Delete(fileId);
         
 
         await request.ExecuteAsync(cancellationToken);

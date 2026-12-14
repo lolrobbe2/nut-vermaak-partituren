@@ -1,4 +1,5 @@
 ﻿#nullable enable
+using Google.Apis.Auth.OAuth2.Responses;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
@@ -46,7 +47,7 @@ public sealed class PermissionsService : IHostedService
     private Dictionary<string, FilePermission> _users =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private string? _usersFileId;
+    private string _usersFileName = UsersFileName;
     private DateTimeOffset _lastLoadedAt;
     private bool _loaded;
     public PermissionsService(
@@ -74,7 +75,7 @@ public sealed class PermissionsService : IHostedService
         }
 
         string? rootFolderId = AppEnv.GoogleDriveRootFolderId;
-           
+
 
         if (string.IsNullOrWhiteSpace(rootFolderId))
         {
@@ -359,7 +360,7 @@ public sealed class PermissionsService : IHostedService
         }
 
         string? rootFolderId = AppEnv.GoogleDriveRootFolderId;
-            
+
 
         if (string.IsNullOrWhiteSpace(rootFolderId))
         {
@@ -370,7 +371,6 @@ public sealed class PermissionsService : IHostedService
         }
 
         // Keep the rest of your existing implementation unchanged.
-
         IReadOnlyList<FileSystemEntry> files =
             await _fileSystem.ListAsync(
                 cancellationToken: cancellationToken);
@@ -395,10 +395,10 @@ public sealed class PermissionsService : IHostedService
             _logger.LogInformation(
                 "users.csv does not exist. Creating it.");
 
+            _usersFileName = UsersFileName;
+
             _users = new Dictionary<string, FilePermission>(
                 StringComparer.OrdinalIgnoreCase);
-
-            _usersFileId = null;
 
             await SaveUsersUnsafeAsync(
                 _users,
@@ -409,19 +409,24 @@ public sealed class PermissionsService : IHostedService
 
         FileSystemEntry usersFile = matches[0];
 
-        using MemoryStream stream = new();
+        _usersFileName = usersFile.Name;
 
-        await _fileSystem.DownloadAsync(
-            usersFile.Id,
-            stream,
-            cancellationToken);
+        // Open the existing file as a stream.
+        await using FileSystemStream stream =
+            await FileSystemStream.OpenAsync(
+                _fileSystem,
+                usersFile,
+                FileAccess.Read,
+                cancellationToken);
 
-        stream.Position = 0;
-
+        // Leave the underlying FileSystemStream open until
+        // the await using scope disposes it.
         using StreamReader reader = new(
             stream,
             Encoding.UTF8,
-            detectEncodingFromByteOrderMarks: true);
+            detectEncodingFromByteOrderMarks: true,
+            bufferSize: 1024,
+            leaveOpen: true);
 
         string? header =
             await reader.ReadLineAsync(cancellationToken);
@@ -487,7 +492,7 @@ public sealed class PermissionsService : IHostedService
         }
 
         _users = loadedUsers;
-        _usersFileId = usersFile.Id;
+
         _lastLoadedAt = DateTimeOffset.UtcNow;
         _loaded = true;
 
@@ -501,8 +506,8 @@ public sealed class PermissionsService : IHostedService
     // --------------------------------------------------
 
     private async Task SaveUsersUnsafeAsync(
-        Dictionary<string, FilePermission> users,
-        CancellationToken cancellationToken)
+Dictionary<string, FilePermission> users,
+CancellationToken cancellationToken)
     {
         StringBuilder csv = new();
 
@@ -520,40 +525,46 @@ public sealed class PermissionsService : IHostedService
         byte[] bytes =
             new UTF8Encoding(false).GetBytes(csv.ToString());
 
-        using MemoryStream stream = new(bytes);
-
-        FileSystemEntry savedFile;
-
-        if (string.IsNullOrWhiteSpace(_usersFileId))
-        {
-            savedFile = await _fileSystem.UploadAsync(
-                UsersFileName,
-                CsvContentType,
-                stream,
+        await using FileSystemStream stream =
+            await FileSystemStream.OpenAsync(
+                _fileSystem,
+                name: _usersFileName,
+                mode: FileMode.Create,
+                contentType: CsvContentType,
+                access: FileAccess.Write,
                 cancellationToken: cancellationToken);
-        }
-        else
+
+        await stream.WriteAsync(
+            bytes,
+            0,
+            bytes.Length,
+            cancellationToken);
+
+        try
         {
-            savedFile = await _fileSystem.UpdateAsync(
-                _usersFileId,
-                CsvContentType,
-                stream,
-                cancellationToken);
+            // Upload or update Google Drive.
+            await stream.FlushAsync(cancellationToken);
+            _usersFileName = stream.Entry?.Name ?? _usersFileName;
+
+            _users = new Dictionary<string, FilePermission>(
+                users,
+                StringComparer.OrdinalIgnoreCase);
+
+            _lastLoadedAt = DateTimeOffset.UtcNow;
+            _loaded = true;
+
+            _logger.LogInformation(
+                "Saved permissions for {UserCount} users.",
+                _users.Count);
         }
-
-        _usersFileId = savedFile.Id;
-
-        _users = new Dictionary<string, FilePermission>(
-            users,
-            StringComparer.OrdinalIgnoreCase);
-
-        _lastLoadedAt = DateTimeOffset.UtcNow;
-        _loaded = true;
-
-        _logger.LogInformation(
-            "Saved permissions for {UserCount} users.",
-            _users.Count);
+        catch (TokenResponseException)
+        {
+            _logger.LogWarning(
+    "Unable to save permissions for {UserCount} users.",
+    _users.Count);
+        }
     }
+
 
     // --------------------------------------------------
     // Authorization for permission management
